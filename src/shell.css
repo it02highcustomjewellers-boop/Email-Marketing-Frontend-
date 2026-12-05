@@ -1,0 +1,38 @@
+@layer theme, base, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@custom-variant dark (&:where(.dark-theme, .dark-theme *));
+@source "./layouts/AppLayout";
+.app-shell { display: flex; height: 100vh; overflow-y: auto; background: #f6f9fd; }
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body, #root { height: 100%; }
+  body { margin: 0; min-width: 320px; background: #f8fafc; color: #0d1d39; font-family: Inter, ui-sans-serif, system-ui, Arial, sans-serif; }
+  button { font: inherit; }
+  .app-shell *, .app-shell *::before, .app-shell *::after { box-sizing: border-box; border-style: solid; border-width: 0; border-color: currentColor; }
+  .app-shell button { background: transparent; padding: 0; }
+  .app-shell img, .app-shell svg { display: block; vertical-align: middle; }
+}
+.app-loading { min-height: 100%; display: grid; place-items: center; color: #17345d; font-weight: 700; }
+.app-main { min-width: 0; flex: 1; display: flex; flex-direction: column; min-height: 100vh; background: #f6f9fd; }
+.crm-shell-bars { position: sticky; top: 0; z-index: 100; flex: none; }
+.crm-shell-bars > header, .crm-shell-bars > nav { position: relative; top: auto; flex: none; }
+.crm-shell-content { min-width: 0; flex: 1; padding: 24px 35px 35px; }
+@media (max-width: 900px) { .crm-shell-content { padding: 16px; } }
+.app-shell.dark-theme, .dark-theme .app-main { background: #071320; color: #f1f5f9; }
+.sidebar-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,193,65,.3) transparent; }
+@keyframes flyoutFadeIn { from { opacity: 0; transform: translateY(-50%) translateX(-4px) } to { opacity: 1; transform: translateY(-50%) translateX(0) } }
+@keyframes tabDropdownIn { from { opacity: 0; transform: translateY(-6px) scale(.97) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes universalDropdownPopDown { from { opacity: 0; transform: translateY(-6px) scale(.98) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes universalDropdownPopUp { from { opacity: 0; transform: translateY(6px) scale(.98) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes modalFadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes modalScaleUp { from { opacity: 0; transform: scale(.95) translateY(12px) } to { opacity: 1; transform: scale(1) translateY(0) } }
+@keyframes tlEditDropdownIn { from { opacity: 0; transform: translateY(-5px) scale(.97) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes tlPopoverFadeIn { from { opacity: 0; transform: translateY(4px) scale(.98) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes tlPopoverFadeInTop { from { opacity: 0; transform: translateY(-4px) scale(.98) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes tlStatusMenuFadeIn { from { opacity: 0; transform: translateY(4px) scale(.97) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes tlStatusMenuFadeInTop { from { opacity: 0; transform: translateY(-4px) scale(.97) } to { opacity: 1; transform: translateY(0) scale(1) } }
+dialog::backdrop { background: rgba(15, 40, 84, .35); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.dark-theme dialog::backdrop { background: rgba(0, 0, 0, .7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.dark-theme input:-webkit-autofill, .dark-theme textarea:-webkit-autofill, .dark-theme select:-webkit-autofill { -webkit-text-fill-color: #f1f5f9 !important; -webkit-box-shadow: 0 0 0 1000px #0f2030 inset !important; caret-color: #f1f5f9 !important; transition: background-color 5000s ease-in-out 0s; }
+.dark-theme input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }

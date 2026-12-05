@@ -1,0 +1,36 @@
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, expect, test, vi } from "vitest";
+import { DashboardLeadsPage } from "./DashboardLeadsPage";
+import { dashboardApi } from "../../../api/dashboard.api";
+import { dashboardReports } from "./dashboardReports";
+vi.mock("../../../api/dashboard.api", () => ({ dashboardApi: { summary: vi.fn() } }));
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+test.each(Object.entries(dashboardReports))("%s loads its own full-page report with the dashboard filters", async (report, config) => {
+  dashboardApi.summary.mockResolvedValue({ leads: [], total: 0, page: 1, limit: 10 });
+  render(<MemoryRouter initialEntries={[`${config.path}?userId=owner&startDate=2026-10-20`]}><DashboardLeadsPage report={report} /></MemoryRouter>);
+  expect(screen.getByRole("heading", { name: config.label })).toBeInTheDocument();
+  expect(await screen.findByText("No matching records found.")).toBeInTheDocument();
+  const params = new URLSearchParams(dashboardApi.summary.mock.calls[0][0].slice(1));
+  expect(params.get("list")).toBe(report);
+  expect(params.get("userId")).toBe("owner");
+  expect(params.get("startDate")).toBe("2026-10-20");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("table")).toHaveClass("leads-table");
+});
+test("full lead page displays requested columns and retains filters when paging and searching", async () => {
+  dashboardApi.summary.mockResolvedValue({ leads: [{ _id: "1", email: "ana@example.com", businessType: "B2B", firstName: "Ana", lastName: "Smith", company: "Example" }], total: 21, page: 1, limit: 20 });
+  render(<MemoryRouter initialEntries={["/dashboard/leads?userId=owner&startDate=2026-10-20"]}><DashboardLeadsPage /></MemoryRouter>);
+  expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
+  for (const name of ["Email", "Business Type", "First Name", "Last Name", "Company", "Created At"]) expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await waitFor(() => expect(dashboardApi.summary).toHaveBeenCalledTimes(2));
+  let params = new URLSearchParams(dashboardApi.summary.mock.calls.at(-1)[0].slice(1));
+  expect(params.get("page")).toBe("2"); expect(params.get("userId")).toBe("owner");
+  fireEvent.change(screen.getByRole("textbox", { name: "Search leads" }), { target: { value: "Ana" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await waitFor(() => expect(dashboardApi.summary).toHaveBeenCalledTimes(3));
+  params = new URLSearchParams(dashboardApi.summary.mock.calls.at(-1)[0].slice(1));
+  expect(params.get("search")).toBe("Ana"); expect(params.get("startDate")).toBe("2026-10-20"); expect(params.has("page")).toBe(false);
+});

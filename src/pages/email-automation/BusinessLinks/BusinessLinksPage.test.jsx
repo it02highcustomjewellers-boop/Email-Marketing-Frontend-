@@ -1,0 +1,48 @@
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { BusinessLinksPage } from "./BusinessLinksPage";
+import { businessLinksApi, socialLinksApi } from "../../../api/social-links.api";
+vi.mock("../../../hooks/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
+vi.mock("../../../api/social-links.api", () => ({ socialLinksApi: { list: vi.fn() }, businessTypesApi: { list: vi.fn(async () => ({ data: [{ name: "B2B" }] })) }, businessLinksApi: { get: vi.fn(), save: vi.fn(), uploadLogo: vi.fn() } }));
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); businessLinksApi.get.mockResolvedValue({ data: null }); businessLinksApi.save.mockResolvedValue({ success: true }); socialLinksApi.list.mockResolvedValue({ data: [{ _id: "link-1", name: "Our catalogue", url: "https://example.com/catalogue", selected: false }] }); });
+afterEach(cleanup);
+test("all saved links appear by actual name, selection is visible and saves by ID", async () => {
+  render(<BusinessLinksPage />);
+  await waitFor(() => expect(socialLinksApi.list).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("button", { name: "Select Action Links" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Our catalogue/ }));
+  expect(document.querySelector(".selected-action-links")).toHaveTextContent("Our catalogue");
+  fireEvent.change(screen.getByLabelText("WhatsApp Link"), { target: { value: "https://wa.me/919876543210" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Business Details" }));
+  await waitFor(() => expect(businessLinksApi.save).toHaveBeenCalledWith(expect.objectContaining({ businessType: "", whatsappUrl: "https://wa.me/919876543210", actionLinkIds: ["link-1"] })));
+});
+test("logo previews immediately and a late settings response cannot erase the uploaded image", async () => {
+  let finishSettings, finishUpload;
+  businessLinksApi.get.mockImplementation(() => new Promise(resolve => { finishSettings = resolve; }));
+  businessLinksApi.uploadLogo.mockImplementation(() => new Promise(resolve => { finishUpload = resolve; }));
+  URL.createObjectURL = vi.fn(() => "blob:new-logo");
+  URL.revokeObjectURL = vi.fn();
+  const view = render(<BusinessLinksPage />);
+  const file = new File(["image"], "logo.png", { type: "image/png" });
+  fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [file] } });
+  expect(screen.getByAltText("Company logo")).toHaveAttribute("src", "blob:new-logo");
+  expect(screen.getByRole("button", { name: "Save Business Details" })).toBeDisabled();
+  finishUpload({ data: { logoUrl: "https://api.example.com/uploads/brand/saved-logo" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save Business Details" })).toBeEnabled());
+  finishSettings({ data: null });
+  await waitFor(() => expect(document.querySelector(".no-links")).toBeInTheDocument());
+  expect(screen.getByAltText("Company logo")).toHaveAttribute("src", "blob:new-logo");
+  fireEvent.click(screen.getByRole("button", { name: "Save Business Details" }));
+  await waitFor(() => expect(businessLinksApi.save).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: "https://api.example.com/uploads/brand/saved-logo" })));
+  view.unmount();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:new-logo");
+});
+test("failed upload restores the previous preview and reports the error", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:failed-logo"); URL.revokeObjectURL = vi.fn();
+  businessLinksApi.uploadLogo.mockRejectedValue(new Error("Upload unavailable"));
+  render(<BusinessLinksPage />);
+  await waitFor(() => expect(businessLinksApi.get).toHaveBeenCalled());
+  fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(["image"], "logo.png", { type: "image/png" })] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Upload unavailable");
+  expect(screen.queryByAltText("Company logo")).not.toBeInTheDocument();
+});
